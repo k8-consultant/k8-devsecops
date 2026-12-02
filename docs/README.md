@@ -20,3 +20,5 @@ Practical local Kubernetes lab. Commands are revision examples, not a complete t
 - [Grafana SRE dashboard](16-grafana-next/README.md) — completed panels; import test pending
 
 [Application repository](https://github.com/k8-consultant/k8-devsecops) | [GitOps repository](https://github.com/k8-consultant/k8-devsecops-gitops)
+
+- [SLO fault injection and end-to-end architecture](19-slo-fault-injection/README.md)
