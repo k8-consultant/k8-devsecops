@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from fastapi import Request, Response
 import time
 import socket
+import os
 
 app = FastAPI(title="DevSecOps Mini Project")
 
@@ -57,6 +58,8 @@ def get_version():
 
 @app.get("/predict")
 def predict():
+    if os.getenv("FAULT_INJECTION_ENABLED", "false").lower() == "true":
+        raise HTTPException(status_code=500, detail="Controlled lab failure")
     return {
         "prediction": "approved",
         "status": "success",
