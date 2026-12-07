@@ -4,6 +4,9 @@ from fastapi import Request, Response
 import time
 import socket
 import os
+from pathlib import Path
+
+RUNTIME_FAULT_MARKER = Path('/tmp/devsecops-runtime-fault')
 
 app = FastAPI(title="DevSecOps Mini Project")
 
@@ -60,6 +63,9 @@ def get_version():
 def predict():
     if os.getenv("FAULT_INJECTION_ENABLED", "false").lower() == "true":
         raise HTTPException(status_code=500, detail="Controlled lab failure")
+    if (os.getenv("RUNTIME_FAULT_ENABLED", "false").lower() == "true"
+            and RUNTIME_FAULT_MARKER.is_file()):
+        raise HTTPException(status_code=500, detail="Controlled runtime lab failure")
     return {
         "prediction": "approved",
         "status": "success",
