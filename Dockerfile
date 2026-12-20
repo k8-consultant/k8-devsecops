@@ -17,7 +17,7 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=appuser:appgroup main.py .
+COPY --chown=appuser:appgroup main.py database.py secrets_manager.py .
 
 USER 10001:10001
 

@@ -5,10 +5,33 @@ import time
 import socket
 import os
 from pathlib import Path
+from contextlib import asynccontextmanager
+
+from psycopg import Error as DatabaseError
+from psycopg_pool import PoolTimeout, PoolClosed
+from starlette.concurrency import run_in_threadpool
+
+from database import create_connection_pool, check_database
 
 RUNTIME_FAULT_MARKER = Path('/tmp/devsecops-runtime-fault')
 
-app = FastAPI(title="DevSecOps Mini Project")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.db_pool = None
+    app.state.database_enabled = os.getenv("DB_ENABLED", "false").lower() == "true"
+
+    try:
+        if app.state.database_enabled:
+            app.state.db_pool = await run_in_threadpool(create_connection_pool)
+            await run_in_threadpool(app.state.db_pool.open, wait=False)
+        yield
+    finally:
+        if app.state.db_pool is not None:
+            await run_in_threadpool(app.state.db_pool.close)
+            app.state.db_pool = None
+
+
+app = FastAPI(title="DevSecOps Mini Project", lifespan=lifespan)
 
 HTTP_REQUESTS = Counter("http_requests_total", "HTTP requests", ["method", "handler", "status"])
 HTTP_DURATION = Histogram("http_request_duration_seconds", "HTTP request duration", ["method", "handler"])
@@ -71,3 +94,20 @@ def predict():
         "status": "success",
         "model_version": "v4"
     }
+
+
+@app.get("/ready")
+def readiness(request: Request):
+    if not getattr(request.app.state, "database_enabled",
+                   os.getenv("DB_ENABLED", "false").lower() == "true"):
+        return {"status": "ready", "database": "disabled"}
+
+    pool = getattr(request.app.state, "db_pool", None)
+    if pool is not None:
+        try:
+            if check_database(pool):
+                return {"status": "ready", "database": "connected"}
+        except (DatabaseError, PoolTimeout, PoolClosed):
+            pass
+
+    raise HTTPException(status_code=503, detail="Database unavailable")
